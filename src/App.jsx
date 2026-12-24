@@ -3,10 +3,12 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { clearSession, loadSession, saveSession } from "./auth.js";
 import AppShell from "./layout/AppShell.jsx";
 import Login from "./pages/Login/Login.jsx";
+import ResetPassword from "./pages/Login/ResetPassword.jsx";
 import Home from "./pages/Home.jsx";
 import Users from "./pages/Users.jsx";
-import Inquiries from "./pages/Inquiries.jsx";
+import Inquiries, { InquiryDetail } from "./pages/Inquiries.jsx";
 import Settings from "./pages/Settings.jsx";
+import Inbox from "./pages/Inbox.jsx";
 import { CoinsPage, VipPage, GiftsPage } from "./pages/CataloguePages.jsx";
 import Earnings from "./pages/Earnings.jsx";
 import Payments from "./pages/Payments.jsx";
@@ -46,6 +48,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/login" element={<Navigate to="/" replace />} />
         {session ? (
           <Route
@@ -56,6 +59,7 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="users" element={<Users />} />
             <Route path="inquiries" element={<Inquiries />} />
+            <Route path="inquiries/:id" element={<InquiryDetail />} />
             <Route path="coins" element={<CoinsPage />} />
             <Route path="vip" element={<VipPage />} />
             <Route path="gifts" element={<GiftsPage />} />
@@ -72,6 +76,7 @@ export default function App() {
             <Route path="notifications" element={<Notifications />} />
             <Route path="policies" element={<Policies />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="inbox" element={<Inbox />} />
           </Route>
         ) : (
           <Route index element={<Login onLogin={handleLogin} />} />

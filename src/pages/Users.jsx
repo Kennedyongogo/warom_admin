@@ -244,12 +244,8 @@ export default function Users() {
 
   return (
     <section className="page users">
-      <header className="users__head">
-        <div>
-          <h1 className="page__title">Users</h1>
-          <p className="page__subtitle">App accounts and admin roles across WAROM.</p>
-        </div>
-        {showCreateAdmin && (
+      {showCreateAdmin && (
+        <header className="users__head">
           <button type="button" className="users__create" onClick={() => setCreating(true)}>
             <PlusIcon />
             <span>
@@ -264,8 +260,8 @@ export default function Users() {
                       : "Create admin"}
             </span>
           </button>
-        )}
-      </header>
+        </header>
+      )}
 
       {creating && (
         <CreateAdminDialog

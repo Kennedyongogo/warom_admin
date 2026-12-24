@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../auth.js";
 import { numberFmt } from "../utils/format.js";
+import { ActivityChart, DonutChart, QueueChart } from "./HomeCharts.jsx";
 import "./pages.css";
-import "./ops.css";
+import "./Home.css";
 
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
+const moneyFmt = new Intl.NumberFormat("en-KE", {
+  style: "currency",
+  currency: "KES",
+  maximumFractionDigits: 0,
+});
 
 const EMPTY = {
   users: 0,
@@ -19,17 +19,85 @@ const EMPTY = {
   openReports: 0,
   liveStreams: 0,
   newInquiries: 0,
+  unreadMail: 0,
+  onlineUsers: 0,
+  vipUsers: 0,
+  suspendedUsers: 0,
+  pendingVerifications: 0,
+  pendingContent: 0,
+  pendingHolds: 0,
+  pendingPayments: 0,
+  successfulPayments: 0,
+  pendingWithdrawalCoins: 0,
+  revenue: 0,
+  currency: "KES",
+  gifts: 0,
+  calls: 0,
+  charts: {
+    community: [],
+    revenueMix: [],
+    payments: [],
+    queues: [],
+    activity: [],
+  },
 };
+
+const KPIS = [
+  { key: "users", label: "Active users", hint: "App members", to: "/users?role=user" },
+  { key: "chatters", label: "Active chatters", hint: "Creators and hosts", to: "/users?role=chatter" },
+  { key: "revenue", label: "Revenue", hint: "Successful payments", to: "/payments", money: true },
+  { key: "pendingWithdrawals", label: "Pending payouts", hint: "Needs review", to: "/withdrawals?status=pending" },
+  { key: "openReports", label: "Open reports", hint: "Safety queue", to: "/reports?status=open" },
+  { key: "pendingVerifications", label: "Pending KYC", hint: "Age, identity, chatter", to: "/verifications" },
+  { key: "newInquiries", label: "New inquiries", hint: "Public site", to: "/inquiries?status=new" },
+  { key: "unreadMail", label: "Unread mail", hint: "Main inbox", to: "/inbox?status=unread" },
+];
+
+const GLANCE = [
+  { key: "onlineUsers", label: "Online now", to: "/users" },
+  { key: "vipUsers", label: "VIP members", to: "/vip" },
+  { key: "liveStreams", label: "Live now", to: "/live-streams" },
+  { key: "pendingContent", label: "Flagged content", to: "/content-moderation" },
+  { key: "pendingHolds", label: "Earning holds", to: "/earning-holds" },
+  { key: "pendingPayments", label: "Pending payments", to: "/payments" },
+  { key: "gifts", label: "Gifts sent", to: "/gifts" },
+  { key: "calls", label: "Calls this week", to: "/hosts" },
+];
+
+const SHORTCUTS = [
+  {
+    title: "Money",
+    links: [
+      ["/coins", "Coin packages"],
+      ["/vip", "VIP plans"],
+      ["/gifts", "Gifts"],
+      ["/earnings", "Earnings split"],
+      ["/earning-holds", "Holds"],
+      ["/ledger", "Ledger"],
+      ["/payments", "Payments"],
+      ["/withdrawals", "Withdrawals"],
+    ],
+  },
+  {
+    title: "Safety and reach",
+    links: [
+      ["/verifications", "Verifications"],
+      ["/content-moderation", "Content"],
+      ["/reports", "Reports"],
+      ["/live-streams", "Live streams"],
+      ["/hosts", "Hosts"],
+      ["/notifications", "Notifications"],
+      ["/inquiries", "Inquiries"],
+      ["/inbox", "Inbox"],
+      ["/policies", "Policies"],
+      ["/users", "Users"],
+    ],
+  },
+];
 
 export default function Home() {
   const { user, token } = useOutletContext();
   const firstName = (user?.name || user?.full_name || "there").split(" ")[0];
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-
   const [stats, setStats] = useState(EMPTY);
   const [status, setStatus] = useState("loading");
 
@@ -39,7 +107,11 @@ export default function Home() {
     api("/api/admin/dashboard", { token })
       .then((data) => {
         if (cancelled) return;
-        setStats({ ...EMPTY, ...(data || {}) });
+        setStats({
+          ...EMPTY,
+          ...(data || {}),
+          charts: { ...EMPTY.charts, ...(data?.charts || {}) },
+        });
         setStatus("ready");
       })
       .catch(() => {
@@ -50,110 +122,96 @@ export default function Home() {
     };
   }, [token]);
 
-  const kpis = [
-    { key: "users", label: "Active users", hint: "App members", to: "/users?role=user" },
-    { key: "chatters", label: "Active chatters", hint: "Creators / hosts", to: "/users?role=chatter" },
-    { key: "pendingWithdrawals", label: "Pending withdrawals", hint: "Needs review", to: "/withdrawals?status=pending" },
-    { key: "openReports", label: "Open reports", hint: "Safety queue", to: "/reports?status=open" },
-    { key: "liveStreams", label: "Live now", hint: "Active streams", to: "/live-streams" },
-    { key: "newInquiries", label: "New inquiries", hint: "Public site", to: "/inquiries?status=new" },
-  ];
+  const loading = status === "loading";
 
   return (
-    <section className="page">
-      <header className="page__header">
-        <p className="page__subtitle" style={{ marginBottom: 6 }}>
-          {greeting()} · {today}
-        </p>
-        <h1 className="page__title">
-          Welcome back, <em style={{ fontStyle: "normal", color: "var(--coral-deep, #e24f2f)" }}>{firstName}</em>
-        </h1>
-        <p className="page__subtitle">WAROM ops overview — money, people, safety, and queues that need action.</p>
+    <section className="page home">
+      <header className="home__head">
+        <div>
+          <h1 className="page__title">
+            Welcome back, <em>{firstName}</em>
+          </h1>
+        </div>
       </header>
 
-      <div className="ops-grid">
-        {kpis.map((item) => (
-          <Link key={item.key} to={item.to} className="ops-kpi">
-            <span className="ops-kpi__label">{item.label}</span>
-            <span className="ops-kpi__value">
-              {status === "loading" ? "…" : numberFmt.format(Number(stats[item.key] || 0))}
-            </span>
-            <span className="ops-kpi__hint">{item.hint}</span>
+      {status === "error" && (
+        <p className="home__error">Couldn’t load dashboard stats. Other pages still work.</p>
+      )}
+
+      <div className="home-kpis">
+        {KPIS.map((item) => (
+          <Link key={item.key} to={item.to} className="home-kpi">
+            <span className="home-kpi__label">{item.label}</span>
+            <strong className="home-kpi__value">
+              {loading
+                ? "…"
+                : item.money
+                  ? moneyFmt.format(Number(stats[item.key] || 0))
+                  : numberFmt.format(Number(stats[item.key] || 0))}
+            </strong>
+            <span className="home-kpi__hint">{item.hint}</span>
           </Link>
         ))}
       </div>
 
-      {status === "error" && (
-        <p className="ops-error" style={{ textAlign: "left", padding: "0 0 1rem" }}>
-          Couldn’t load dashboard stats. Other pages still work.
-        </p>
-      )}
+      <div className="home-glance">
+        {GLANCE.map((item) => (
+          <Link key={item.key} to={item.to} className="home-glance__item">
+            <span>{item.label}</span>
+            <strong>{loading ? "…" : numberFmt.format(Number(stats[item.key] || 0))}</strong>
+          </Link>
+        ))}
+      </div>
 
-      <div className="ops-panels">
-        <section className="ops-panel">
-          <h2>Money & catalogue</h2>
-          <p>Configure what people buy and how chatters earn.</p>
-          <div className="ops-links">
-            <Link className="ops-link" to="/coins">
-              Coin packages <span>Pricing</span>
-            </Link>
-            <Link className="ops-link" to="/vip">
-              VIP plans <span>Subscriptions</span>
-            </Link>
-            <Link className="ops-link" to="/gifts">
-              Gift catalogue <span>Coin values</span>
-            </Link>
-            <Link className="ops-link" to="/earnings">
-              Earnings split <span>Chatter %</span>
-            </Link>
-            <Link className="ops-link" to="/earning-holds">
-              Earnings holds <span>Pending → available</span>
-            </Link>
-            <Link className="ops-link" to="/ledger">
-              Ledger <span>Journal & adjust</span>
-            </Link>
-            <Link className="ops-link" to="/payments">
-              Payments <span>History</span>
-            </Link>
-            <Link className="ops-link" to="/withdrawals">
-              Withdrawals <span>Approve payouts</span>
-            </Link>
-          </div>
+      <div className="home-charts">
+        <section className="home-card">
+          <header>
+            <h2>Community</h2>
+            <p>Active members, chatters, and suspended accounts.</p>
+          </header>
+          <DonutChart slices={stats.charts.community} />
         </section>
 
-        <section className="ops-panel">
-          <h2>Safety & reach</h2>
-          <p>Moderate reports, KYC, live rooms, hosts, and broadcasts.</p>
-          <div className="ops-links">
-            <Link className="ops-link" to="/verifications">
-              Verifications <span>KYC queue</span>
-            </Link>
-            <Link className="ops-link" to="/content-moderation">
-              Content mod <span>Messages & media</span>
-            </Link>
-            <Link className="ops-link" to="/reports">
-              Reports <span>Review queue</span>
-            </Link>
-            <Link className="ops-link" to="/live-streams">
-              Live streams <span>End / ban</span>
-            </Link>
-            <Link className="ops-link" to="/hosts">
-              Hosts <span>Earnings & activity</span>
-            </Link>
-            <Link className="ops-link" to="/notifications">
-              Notifications <span>Broadcast</span>
-            </Link>
-            <Link className="ops-link" to="/inquiries">
-              Inquiries <span>Public site</span>
-            </Link>
-            <Link className="ops-link" to="/policies">
-              Policies <span>Legal pages</span>
-            </Link>
-            <Link className="ops-link" to="/users">
-              Users & chatters <span>Suspend / restore</span>
-            </Link>
-          </div>
+        <section className="home-card home-card--wide">
+          <header>
+            <h2>Last 7 days</h2>
+            <p>Signups, successful payments, and public inquiries.</p>
+          </header>
+          <ActivityChart rows={stats.charts.activity} />
         </section>
+
+        <section className="home-card">
+          <header>
+            <h2>Revenue mix</h2>
+            <p>Successful payments by coin purchases and VIP plans.</p>
+          </header>
+          <DonutChart slices={stats.charts.revenueMix} formatValue={(value) => moneyFmt.format(value)} />
+        </section>
+
+        <section className="home-card home-card--wide">
+          <header>
+            <h2>Queues</h2>
+            <p>Items waiting for an admin decision.</p>
+          </header>
+          <QueueChart rows={stats.charts.queues} />
+        </section>
+      </div>
+
+      <div className="home-shortcuts">
+        {SHORTCUTS.map((group) => (
+          <section key={group.title} className="home-card">
+            <header>
+              <h2>{group.title}</h2>
+            </header>
+            <div className="home-shortcuts__links">
+              {group.links.map(([to, label]) => (
+                <Link key={to} to={to}>
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </section>
   );

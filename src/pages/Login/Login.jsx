@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { SUPER_ADMIN_ROLES, api } from "../../auth.js";
-import { showError, showInfo, showSuccess, showWarning } from "../../utils/swal.js";
+import { showError, showSuccess, showWarning } from "../../utils/swal.js";
 import "./Login.css";
 
 const SLIDE_MS = 7000;
@@ -58,6 +58,7 @@ export default function Login({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
 
   const errors = validate(form);
   const visibleError = (field) => (touched[field] ? errors[field] : "");
@@ -70,10 +71,45 @@ export default function Login({ onLogin }) {
   const blur = (field) => () => setTouched((prev) => ({ ...prev, [field]: true }));
 
   const handleForgotPassword = () => {
-    showInfo(
-      "Reset password",
-      "Contact the WAROM platform team to reset an admin password."
-    );
+    setForgotMode(true);
+    setTouched({});
+    setForm((prev) => ({ ...prev, password: "" }));
+  };
+
+  const handleBackToSignIn = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setTouched({});
+    setForm((prev) => ({ ...prev, password: "" }));
+    // Swap views after this click finishes so it cannot land on Sign in.
+    window.setTimeout(() => setForgotMode(false), 0);
+  };
+
+  const handleForgotSubmit = async (event) => {
+    event.preventDefault();
+    setTouched({ email: true });
+    if (errors.email) {
+      await showWarning("Check your details", errors.email);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await api("/api/admin/forgot-password", {
+        method: "POST",
+        body: { email: form.email.trim() },
+      });
+      setSubmitting(false);
+      await showSuccess(
+        "Check your email",
+        "A temporary password was sent if that admin email is registered."
+      );
+      return;
+    } catch (error) {
+      await showError("Couldn't send reset email", error.message || "Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -125,14 +161,60 @@ export default function Login({ onLogin }) {
                 {greeting()} · Operations
               </span>
               <h1 className="login__title">
-                Welcome <em>back</em>
+                {forgotMode ? (
+                  <>
+                    Reset <em>password</em>
+                  </>
+                ) : (
+                  <>
+                    Welcome <em>back</em>
+                  </>
+                )}
               </h1>
               <p className="login__subtitle">
-                Sign in to steer WAROM — users, chatters, coins and care.
+                {forgotMode
+                  ? "Enter your admin email and we will send a temporary password from no-reply."
+                  : "Sign in to steer WAROM — users, chatters, coins and care."}
               </p>
             </header>
 
-            <form className="login__form" onSubmit={handleSubmit} noValidate>
+            {forgotMode ? (
+              <form key="forgot-password" className="login__form" onSubmit={handleForgotSubmit} noValidate>
+                <Field id="email" label="Email address" error={visibleError("email")} icon={<MailIcon />}>
+                  <input
+                    id="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="username"
+                    placeholder="waromadmin@gmail.com"
+                    value={form.email}
+                    onChange={update("email")}
+                    onBlur={blur("email")}
+                    aria-invalid={Boolean(visibleError("email"))}
+                    aria-describedby={visibleError("email") ? "email-error" : undefined}
+                  />
+                </Field>
+
+                <button type="submit" className="login__submit" disabled={submitting}>
+                  <span className="login__submit-label">
+                    {submitting ? "Sending…" : "Send temporary password"}
+                  </span>
+                  <span className="login__submit-icon" aria-hidden="true">
+                    {submitting ? <span className="login__spinner" /> : <ArrowIcon />}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="login__link"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={handleBackToSignIn}
+                >
+                  Back to sign in
+                </button>
+              </form>
+            ) : (
+            <form key="sign-in" className="login__form" onSubmit={handleSubmit} noValidate>
               <Field id="email" label="Email address" error={visibleError("email")} icon={<MailIcon />}>
                 <input
                   id="email"
@@ -192,6 +274,7 @@ export default function Login({ onLogin }) {
                 </span>
               </button>
             </form>
+            )}
 
             <p className="login__secure">
               <ShieldIcon />

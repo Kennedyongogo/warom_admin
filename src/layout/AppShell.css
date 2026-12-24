@@ -25,6 +25,16 @@
   z-index: 1;
 }
 
+.shell:has(.inbox) {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.shell:has(.inbox) .shell__main {
+  height: calc(100dvh - 72px);
+  overflow: hidden;
+}
+
 /* ---------- Navbar ---------- */
 
 .nav {
@@ -111,6 +121,25 @@
 .nav__link:focus-visible {
   outline: 2px solid var(--ember);
   outline-offset: 2px;
+}
+
+.nav__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ember);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nav__link.is-active .nav__badge {
+  background: #fff;
+  color: var(--ink);
 }
 
 .nav-more {

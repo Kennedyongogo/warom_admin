@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../auth.js";
-import Modal from "../components/Modal.jsx";
 import { dateTimeFmt, numberFmt } from "../utils/format.js";
 import { showError, showSuccess } from "../utils/swal.js";
 import { Pager, RoleTabs, SearchBox } from "./Users.jsx";
 import { EyeIcon } from "./UserDialogs.jsx";
+import "../components/Modal.css";
 import "./pages.css";
 import "./Users.css";
 import "./Inquiries.css";
@@ -64,6 +64,8 @@ const STATUS_LABELS = {
 
 export default function Inquiries() {
   const { token } = useOutletContext();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
 
   const active = STATUS_TABS.find((tab) => tab.id === params.get("status")) ?? STATUS_TABS[0];
@@ -91,7 +93,6 @@ export default function Inquiries() {
   const [reloadKey, setReloadKey] = useState(0);
   const [stats, setStats] = useState({ all: 0, new: 0, read: 0, replied: 0, closed: 0 });
   const [list, setList] = useState({ status: "loading", tab: null, rows: [], pagination: null, error: "" });
-  const [selected, setSelected] = useState(null);
   const [searchKey, setSearchKey] = useState(0);
 
   useEffect(() => {
@@ -155,41 +156,14 @@ export default function Inquiries() {
   const showSkeleton = list.status === "loading" && list.tab !== active.id;
   const refreshing = list.status === "loading" && !showSkeleton;
 
-  const openInquiry = async (row) => {
-    try {
-      const fresh = await api(`/api/admin/inquiries/${row.id}`, { token });
-      setSelected(fresh);
-      if (row.status === "new") {
-        setList((prev) => ({
-          ...prev,
-          rows: prev.rows.map((item) =>
-            item.id === row.id ? { ...item, status: "read" } : item
-          ),
-        }));
-        setReloadKey((k) => k + 1);
-      }
-    } catch (error) {
-      await showError("Couldn't open inquiry", error.message || "Please try again.");
-    }
-  };
-
-  const onSaved = (updated) => {
-    setList((prev) => ({
-      ...prev,
-      rows: prev.rows.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)),
-    }));
-    setReloadKey((k) => k + 1);
+  const openInquiry = (row) => {
+    navigate(`/inquiries/${row.id}`, {
+      state: { from: `${location.pathname}${location.search}` },
+    });
   };
 
   return (
     <section className="page users inquiries">
-      <header className="users__head">
-        <div>
-          <h1 className="page__title">Inquiries</h1>
-          <p className="page__subtitle">Messages received from the WAROM public site.</p>
-        </div>
-      </header>
-
       <RoleTabs
         tabs={STATUS_TABS}
         counts={counts}
@@ -270,16 +244,6 @@ export default function Inquiries() {
           />
         )}
       </div>
-
-      {selected && (
-        <InquiryDialog
-          key={selected.id}
-          inquiry={selected}
-          token={token}
-          onClose={() => setSelected(null)}
-          onSaved={onSaved}
-        />
-      )}
     </section>
   );
 }
@@ -303,14 +267,21 @@ function InquiryTable({ rows, onView }) {
       <tbody>
         {items.map((row, index) =>
           rows ? (
-            <tr key={row.id} style={{ "--i": index }} className={row.status === "new" ? "is-new" : undefined}>
+            <tr
+              key={row.id}
+              style={{ "--i": index }}
+              className={row.status === "new" ? "is-new" : undefined}
+              onClick={() => onView(row)}
+            >
               <td className="utable__user" data-label="From">
                 <span className="inquiries__avatar" aria-hidden="true">
                   {(row.name || "?").charAt(0).toUpperCase()}
                 </span>
                 <div className="utable__who">
                   <strong>{row.name}</strong>
-                  <a href={`mailto:${row.email}`}>{row.email}</a>
+                  <a href={`mailto:${row.email}`} onClick={(event) => event.stopPropagation()}>
+                    {row.email}
+                  </a>
                 </div>
               </td>
               <td data-label="Subject">
@@ -333,7 +304,10 @@ function InquiryTable({ rows, onView }) {
                   <button
                     type="button"
                     className="row-action"
-                    onClick={() => onView(row)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onView(row);
+                    }}
                     aria-label={`View inquiry from ${row.name}`}
                     title="View inquiry"
                   >
@@ -374,9 +348,63 @@ function InquiryTable({ rows, onView }) {
   );
 }
 
-function InquiryDialog({ inquiry, token, onClose, onSaved }) {
-  const initialStatus = inquiry.status || "read";
-  const initialNotes = inquiry.admin_notes || "";
+export function InquiryDetail() {
+  const { token } = useOutletContext();
+  const { id } = useParams();
+  const location = useLocation();
+  const backTo = location.state?.from?.startsWith("/inquiries") ? location.state.from : "/inquiries";
+  const [record, setRecord] = useState(null);
+  const [loadState, setLoadState] = useState("loading");
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadState("loading");
+    api(`/api/admin/inquiries/${id}`, { token })
+      .then((data) => {
+        if (cancelled) return;
+        setRecord(data);
+        setLoadState("ready");
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(error.message || "Please try again.");
+        setLoadState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, token]);
+
+  if (loadState === "loading") {
+    return (
+      <section className="page inquiry-page">
+        <div className="inquiry-dialog inquiry-dialog--page">
+          <InquiryBackLink to={backTo} />
+          <p className="inquiry-page__state">Loading inquiry…</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (loadState === "error" || !record) {
+    return (
+      <section className="page inquiry-page">
+        <div className="inquiry-dialog inquiry-dialog--page">
+          <InquiryBackLink to={backTo} />
+          <p className="inquiry-page__state">{loadError || "Inquiry not found."}</p>
+        </div>
+      </section>
+    );
+  }
+
+  return <InquiryWorkspace key={record.id} inquiry={record} token={token} backTo={backTo} />;
+}
+
+function InquiryWorkspace({ inquiry, token, backTo }) {
+  const [record, setRecord] = useState(inquiry);
+  const initialStatus = record.status || "read";
+  const initialNotes = record.admin_notes || "";
   const [status, setStatus] = useState(initialStatus);
   const [notes, setNotes] = useState(initialNotes);
   const [saving, setSaving] = useState(false);
@@ -414,63 +442,73 @@ function InquiryDialog({ inquiry, token, onClose, onSaved }) {
     setStatus(initialStatus === "new" ? "read" : initialStatus);
   };
 
-  const onSubmit = async (event, close) => {
+  const onSubmit = async (event) => {
     event.preventDefault();
     if (!dirty) return;
     setSaving(true);
     try {
-      const nextStatus = notes.trim() && status !== "closed" ? "replied" : status;
+      const sendingReply = Boolean(notes.trim()) && !replyLocked && status !== "closed";
+      const nextStatus = sendingReply ? "replied" : status;
       const updated = await api(`/api/admin/inquiries/${inquiry.id}`, {
         token,
         method: "PATCH",
         body: { status: nextStatus, admin_notes: notes },
       });
-      onSaved(updated);
+      setRecord(updated);
+      setStatus(updated.status || nextStatus);
+      setNotes(updated.admin_notes || notes);
       setSaving(false);
-      close();
-      await new Promise((resolve) => setTimeout(resolve, 220));
-      await showSuccess("Inquiry updated", "Your changes were saved.");
+      await showSuccess(
+        sendingReply ? "Reply saved" : "Inquiry updated",
+        sendingReply
+          ? "The reply is saved on this page. The email is being sent to the sender from the inquiry address."
+          : "Your changes were saved."
+      );
     } catch (error) {
       setSaving(false);
-      const dialog = document.querySelector("dialog.modal[open]");
-      await showError("Couldn't update inquiry", error.message || "Please try again.", {
-        target: dialog || document.body,
-      });
+      await showError("Couldn't update inquiry", error.message || "Please try again.");
     }
   };
 
   return (
-    <Modal labelledBy="inquiry-title" onClose={onClose} busy={saving} size="wide" fit>
-      {(close) => (
-        <form className="inquiry-dialog" onSubmit={(event) => onSubmit(event, close)} noValidate>
+    <section className="page inquiry-page">
+      <form className="inquiry-dialog inquiry-dialog--page" onSubmit={onSubmit} noValidate>
           <header className="inquiry-dialog__head">
             <div className="inquiry-dialog__intro">
               <div className="inquiry-dialog__top">
+                <InquiryBackLink to={backTo} />
                 <p className="inquiry-dialog__eyebrow">Public inquiry</p>
                 <span className={`inq-status inq-status--${status}`}>
                   {STATUS_LABELS[status] || status}
                 </span>
               </div>
-              <h2 id="inquiry-title" className="modal__title">
-                {inquiry.subject}
-              </h2>
-              <p className="inquiry-dialog__meta">
-                From <strong>{inquiry.name}</strong> ·{" "}
-                <a href={`mailto:${inquiry.email}`}>{inquiry.email}</a>
-                {inquiry.created_at || inquiry.createdAt
-                  ? ` · ${dateTimeFmt.format(new Date(inquiry.created_at || inquiry.createdAt))}`
-                  : ""}
-              </p>
+              <h1 id="inquiry-title" className="inquiry-page__title">
+                {record.subject}
+              </h1>
+              <div className="inquiry-dialog__sender">
+                <span className="inquiries__avatar" aria-hidden="true">
+                  {(record.name || "?").charAt(0).toUpperCase()}
+                </span>
+                <div className="inquiry-dialog__sender-copy">
+                  <strong>{record.name}</strong>
+                  <a href={`mailto:${record.email}`}>{record.email}</a>
+                </div>
+                {record.created_at || record.createdAt ? (
+                  <time dateTime={record.created_at || record.createdAt}>
+                    {dateTimeFmt.format(new Date(record.created_at || record.createdAt))}
+                  </time>
+                ) : null}
+              </div>
             </div>
           </header>
 
           <div className="inquiry-dialog__message">
             <h3>Message</h3>
-            <p>{inquiry.message}</p>
+            <p>{record.message}</p>
           </div>
 
-          <div className="modal__fields">
-            <label className={`inquiry-dialog__notes${replyLocked ? " is-locked" : ""}`} htmlFor="inquiry-notes">
+          <div className="modal__fields inquiry-dialog__fields">
+            <label className={`inquiry-dialog__notes inquiry-dialog__reply${replyLocked ? " is-locked" : ""}`} htmlFor="inquiry-notes">
               <span>Reply</span>
               <textarea
                 id="inquiry-notes"
@@ -483,8 +521,8 @@ function InquiryDialog({ inquiry, token, onClose, onSaved }) {
               />
               <em className="inquiry-dialog__hint">
                 {replyLocked
-                  ? "This reply is locked and can no longer be edited."
-                  : "Typing a reply marks this inquiry as replied."}
+                  ? "This reply is saved and can no longer be edited."
+                  : "Saving sends this reply from the inquiry address to the sender."}
               </em>
             </label>
 
@@ -557,17 +595,16 @@ function InquiryDialog({ inquiry, token, onClose, onSaved }) {
             )}
           </div>
 
-          <div className="modal__actions">
-            <button type="button" className="modal__btn modal__btn--ghost" onClick={close} disabled={saving}>
-              Close
-            </button>
+          <div className="inquiry-dialog__actions">
+            <Link className="modal__btn modal__btn--ghost" to={backTo}>
+              Back
+            </Link>
             <button type="submit" className="modal__btn modal__btn--primary" disabled={saving || !dirty}>
-              {saving ? "Saving…" : "Save changes"}
+              {saving ? "Saving…" : notes.trim() && !replyLocked ? "Send reply" : "Save changes"}
             </button>
           </div>
-        </form>
-      )}
-    </Modal>
+      </form>
+    </section>
   );
 }
 
@@ -582,6 +619,22 @@ const svgProps = {
   strokeLinejoin: "round",
   "aria-hidden": true,
 };
+
+function InquiryBackLink({ to }) {
+  return (
+    <Link className="inquiry-page__back" to={to} aria-label="Back to inquiries" title="Back to inquiries">
+      <BackArrowIcon />
+    </Link>
+  );
+}
+
+function BackArrowIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 18 9 12l6-6" />
+    </svg>
+  );
+}
 
 function InboxIcon() {
   return (

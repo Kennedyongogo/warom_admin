@@ -1,9 +1,17 @@
 .ops-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(12px, 1.4vw, 18px);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(16px, 1.8vw, 22px);
   width: 100%;
   margin: 0 0 18px;
+}
+
+.ops-grid .ops-kpi {
+  grid-column: span 3;
+}
+
+.ops-grid .ops-kpi:nth-child(n + 5) {
+  grid-column: span 4;
 }
 
 .ops-kpi {
@@ -362,6 +370,11 @@ a.ops-kpi:hover {
   .ops-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .ops-grid .ops-kpi,
+  .ops-grid .ops-kpi:nth-child(n + 5) {
+    grid-column: auto;
+  }
 }
 
 @media (max-width: 860px) {
@@ -508,6 +521,11 @@ a.ops-kpi:hover {
     gap: 10px;
   }
 
+  .ops-grid .ops-kpi,
+  .ops-grid .ops-kpi:nth-child(n + 5) {
+    grid-column: auto;
+  }
+
   .ops-kpi {
     padding: 0.95rem 0.9rem 1rem;
   }
@@ -543,6 +561,11 @@ a.ops-kpi:hover {
 @media (max-width: 380px) {
   .ops-grid {
     grid-template-columns: 1fr;
+  }
+
+  .ops-grid .ops-kpi,
+  .ops-grid .ops-kpi:nth-child(n + 5) {
+    grid-column: auto;
   }
 
   .ops-table td {

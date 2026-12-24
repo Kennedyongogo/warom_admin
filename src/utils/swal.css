@@ -37,16 +37,31 @@
   border-width: 3px !important;
 }
 
+.warom-swal .swal2-icon.swal2-success {
+  border-color: rgba(27, 122, 74, 0.22) !important;
+  color: #1b7a4a !important;
+  background: #eef8f2 !important;
+}
+
 .warom-swal .swal2-success .swal2-success-ring {
-  border-color: rgba(255, 107, 74, 0.28) !important;
+  border-color: rgba(27, 122, 74, 0.28) !important;
 }
 
 .warom-swal .swal2-success-line-tip,
-.warom-swal .swal2-success-line-long,
+.warom-swal .swal2-success-line-long {
+  height: 0.3125em !important;
+  background-color: #1b7a4a !important;
+}
+
+/* These cover pieces must match the popup, otherwise the tick looks smeared. */
 .warom-swal .swal2-success-circular-line-left,
 .warom-swal .swal2-success-circular-line-right,
+.warom-swal .swal2-success-fix {
+  background-color: #ffffff !important;
+}
+
 .warom-swal .swal2-success-fix-line {
-  background-color: #ff6b4a !important;
+  background-color: #ffffff !important;
 }
 
 .warom-swal .swal2-icon.swal2-error {

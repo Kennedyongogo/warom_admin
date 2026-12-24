@@ -9,6 +9,7 @@ const PRIMARY_NAV = [
   { to: "/users", label: "Users", icon: <UsersIcon /> },
   { to: "/inquiries", label: "Inquiries", icon: <InquiryIcon /> },
   { to: "/settings", label: "Settings", icon: <SettingsIcon /> },
+  { to: "/inbox", label: "Inbox", icon: <InboxIcon /> },
 ];
 
 const MORE_NAV = [
@@ -85,9 +86,29 @@ export default function AppShell({ session, onSignOut, onUserUpdate }) {
   }, [token, user.id, onSignOut, onUserUpdate]);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadMail, setUnreadMail] = useState(0);
   const closeMenu = () => setMenuOpen(false);
   const location = useLocation();
   const moreActive = MORE_NAV.some((item) => location.pathname === item.to);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadUnread = () => {
+      api("/api/admin/mailbox/stats", { token })
+        .then((data) => {
+          if (!cancelled) setUnreadMail(Number(data?.unread || 0));
+        })
+        .catch(() => {
+          if (!cancelled) setUnreadMail(0);
+        });
+    };
+    loadUnread();
+    const timer = window.setInterval(loadUnread, 45000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [token, location.pathname]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -123,6 +144,9 @@ export default function AppShell({ session, onSignOut, onUserUpdate }) {
             >
               {item.icon}
               <span className="nav__link-label">{item.label}</span>
+              {item.to === "/inbox" && unreadMail > 0 && (
+                <span className="nav__badge">{unreadMail > 99 ? "99+" : unreadMail}</span>
+              )}
             </NavLink>
           ))}
           <MoreNav active={moreActive} onNavigate={closeMenu} />
@@ -181,6 +205,9 @@ export default function AppShell({ session, onSignOut, onUserUpdate }) {
                     >
                       <span className="mobile-menu__icon">{item.icon}</span>
                       <span className="mobile-menu__label">{item.label}</span>
+                      {item.to === "/inbox" && unreadMail > 0 && (
+                        <span className="nav__badge">{unreadMail > 99 ? "99+" : unreadMail}</span>
+                      )}
                       <ChevronIcon />
                     </NavLink>
                   ))}
@@ -352,6 +379,15 @@ function InquiryIcon() {
     <svg {...svgProps}>
       <path d="M5 6h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H11l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" />
       <path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
+    </svg>
+  );
+}
+
+function InboxIcon() {
+  return (
+    <svg {...svgProps}>
+      <path d="M4 6h16v12H4z" />
+      <path d="m4 10 8 5 8-5" />
     </svg>
   );
 }
